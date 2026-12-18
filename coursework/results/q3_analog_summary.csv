@@ -1,0 +1,9 @@
+phase,site,months,days,current_nmae,analog_nmae,selected_nmae,analog_month_wins,use_analog
+AdditionalDays,C,4,32,2.69631551,2.58109755,2.58109755,2,True
+CombinedLater,C,4,68,2.44731167,2.37380237,2.37380237,3,True
+LaterMonths,A,4,36,2.94247667,2.85279801,2.94247667,3,False
+LaterMonths,B,4,36,2.74242051,2.50281092,2.74242051,3,False
+LaterMonths,C,4,36,2.22597492,2.18953999,2.18953999,3,True
+Selection,A,5,45,3.44860532,3.02282817,3.44860532,2,False
+Selection,B,5,45,3.97979263,4.01084969,3.97979263,2,False
+Selection,C,5,45,4.47468111,4.16533233,4.16533233,3,True

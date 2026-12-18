@@ -28,6 +28,7 @@ mkdir -p "$coursework/results"
   "$python_bin" evaluate.py dev --initial
   "$python_bin" evaluate.py dev
   "$python_bin" evaluate.py extended
+  "$python_bin" evaluate_analog.py
   "$python_bin" evaluate.py official
   "$python_bin" run.py
 )

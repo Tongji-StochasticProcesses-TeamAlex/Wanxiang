@@ -10,6 +10,7 @@ Course,A,2025-12-07,RawBlend,3.24709942
 Course,A,2025-12-07,CalibratedBlend,3.35091479
 Course,A,2025-12-07,TreeRidgeBlend,3.64728681
 Course,A,2025-12-07,TreeRidgeNoHistory,3.87159513
+Course,A,2025-12-07,StationSelectedBlend,3.64728681
 Course,A,2025-12-15,SeasonalNaive,0.32767578
 Course,A,2025-12-15,OriginalRidge,0.53468292
 Course,A,2025-12-15,NWPOnly,0.30909407
@@ -21,6 +22,7 @@ Course,A,2025-12-15,RawBlend,0.28326060
 Course,A,2025-12-15,CalibratedBlend,0.23414927
 Course,A,2025-12-15,TreeRidgeBlend,0.43543475
 Course,A,2025-12-15,TreeRidgeNoHistory,0.35564741
+Course,A,2025-12-15,StationSelectedBlend,0.43543475
 Course,A,2025-12-23,SeasonalNaive,0.45204687
 Course,A,2025-12-23,OriginalRidge,0.75712105
 Course,A,2025-12-23,NWPOnly,1.39324547
@@ -32,6 +34,7 @@ Course,A,2025-12-23,RawBlend,1.23305894
 Course,A,2025-12-23,CalibratedBlend,0.83290883
 Course,A,2025-12-23,TreeRidgeBlend,0.49143164
 Course,A,2025-12-23,TreeRidgeNoHistory,0.53590535
+Course,A,2025-12-23,StationSelectedBlend,0.49143164
 Course,A,2025-12-31,SeasonalNaive,2.18859375
 Course,A,2025-12-31,OriginalRidge,1.50974541
 Course,A,2025-12-31,NWPOnly,2.21235742
@@ -43,6 +46,7 @@ Course,A,2025-12-31,RawBlend,2.18506872
 Course,A,2025-12-31,CalibratedBlend,2.05873388
 Course,A,2025-12-31,TreeRidgeBlend,1.80521565
 Course,A,2025-12-31,TreeRidgeNoHistory,1.75959589
+Course,A,2025-12-31,StationSelectedBlend,1.80521565
 Course,B,2025-12-07,SeasonalNaive,1.82357500
 Course,B,2025-12-07,OriginalRidge,2.98506471
 Course,B,2025-12-07,NWPOnly,4.28814480
@@ -54,6 +58,7 @@ Course,B,2025-12-07,RawBlend,3.72327497
 Course,B,2025-12-07,CalibratedBlend,4.10575157
 Course,B,2025-12-07,TreeRidgeBlend,2.89634686
 Course,B,2025-12-07,TreeRidgeNoHistory,3.63660476
+Course,B,2025-12-07,StationSelectedBlend,2.89634686
 Course,B,2025-12-15,SeasonalNaive,1.32524097
 Course,B,2025-12-15,OriginalRidge,2.10698183
 Course,B,2025-12-15,NWPOnly,1.66843548
@@ -65,6 +70,7 @@ Course,B,2025-12-15,RawBlend,1.36123993
 Course,B,2025-12-15,CalibratedBlend,1.18849745
 Course,B,2025-12-15,TreeRidgeBlend,1.59360904
 Course,B,2025-12-15,TreeRidgeNoHistory,1.88675913
+Course,B,2025-12-15,StationSelectedBlend,1.59360904
 Course,B,2025-12-23,SeasonalNaive,4.62023611
 Course,B,2025-12-23,OriginalRidge,0.62961117
 Course,B,2025-12-23,NWPOnly,1.46460797
@@ -76,6 +82,7 @@ Course,B,2025-12-23,RawBlend,0.88928064
 Course,B,2025-12-23,CalibratedBlend,1.08463948
 Course,B,2025-12-23,TreeRidgeBlend,0.71076989
 Course,B,2025-12-23,TreeRidgeNoHistory,0.90497854
+Course,B,2025-12-23,StationSelectedBlend,0.71076989
 Course,B,2025-12-31,SeasonalNaive,0.54299167
 Course,B,2025-12-31,OriginalRidge,2.36616704
 Course,B,2025-12-31,NWPOnly,0.38621321
@@ -87,6 +94,7 @@ Course,B,2025-12-31,RawBlend,0.41983492
 Course,B,2025-12-31,CalibratedBlend,0.38960128
 Course,B,2025-12-31,TreeRidgeBlend,1.31203301
 Course,B,2025-12-31,TreeRidgeNoHistory,1.14163056
+Course,B,2025-12-31,StationSelectedBlend,1.31203301
 Course,C,2025-12-07,SeasonalNaive,1.90379167
 Course,C,2025-12-07,OriginalRidge,3.03127437
 Course,C,2025-12-07,NWPOnly,5.38152674
@@ -98,6 +106,7 @@ Course,C,2025-12-07,RawBlend,3.61100181
 Course,C,2025-12-07,CalibratedBlend,3.80246039
 Course,C,2025-12-07,TreeRidgeBlend,2.77859313
 Course,C,2025-12-07,TreeRidgeNoHistory,4.20640056
+Course,C,2025-12-07,StationSelectedBlend,4.48796637
 Course,C,2025-12-15,SeasonalNaive,1.85090542
 Course,C,2025-12-15,OriginalRidge,1.02429432
 Course,C,2025-12-15,NWPOnly,1.16774414
@@ -109,6 +118,7 @@ Course,C,2025-12-15,RawBlend,2.57449613
 Course,C,2025-12-15,CalibratedBlend,2.62457736
 Course,C,2025-12-15,TreeRidgeBlend,1.66300668
 Course,C,2025-12-15,TreeRidgeNoHistory,1.08428831
+Course,C,2025-12-15,StationSelectedBlend,1.49515609
 Course,C,2025-12-23,SeasonalNaive,7.88384167
 Course,C,2025-12-23,OriginalRidge,1.52942615
 Course,C,2025-12-23,NWPOnly,0.82877861
@@ -120,6 +130,7 @@ Course,C,2025-12-23,RawBlend,0.97628539
 Course,C,2025-12-23,CalibratedBlend,1.19965241
 Course,C,2025-12-23,TreeRidgeBlend,0.86829015
 Course,C,2025-12-23,TreeRidgeNoHistory,0.93047686
+Course,C,2025-12-23,StationSelectedBlend,1.05441354
 Course,C,2025-12-31,SeasonalNaive,1.90633958
 Course,C,2025-12-31,OriginalRidge,1.08363018
 Course,C,2025-12-31,NWPOnly,3.91269375
@@ -131,3 +142,4 @@ Course,C,2025-12-31,RawBlend,2.10628821
 Course,C,2025-12-31,CalibratedBlend,2.02639158
 Course,C,2025-12-31,TreeRidgeBlend,1.59442104
 Course,C,2025-12-31,TreeRidgeNoHistory,2.48124895
+Course,C,2025-12-31,StationSelectedBlend,1.64822181

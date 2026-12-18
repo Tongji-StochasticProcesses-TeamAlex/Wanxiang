@@ -5,6 +5,8 @@ from numpy.lib.stride_tricks import sliding_window_view
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 import baseline
+from analog_validation import N_FOLDS, choose_by_station, paired_errors, selection_months
+from station_analog import fit_analog, predict_analog
 
 POINTS = 96
 DAYS = 7
@@ -81,9 +83,27 @@ def fit_variant(train, use_history, *, irradiance_scaled=True):
     return fitted, use_history, irradiance_scaled
 
 
+def fit_candidates(train):
+    return fit_variant(train, True), baseline.fit(train), fit_analog(train)
+
+
+def predict_candidates(candidates, history, forecast):
+    tree, ridge, analog = candidates
+    ridge_prediction = baseline.predict(ridge, history, forecast)
+    tree_prediction = predict_variant(tree, history, forecast)
+    analog_prediction = predict_analog(analog, forecast)
+    return (average_predictions(ridge_prediction, tree_prediction),
+            average_predictions(ridge_prediction, analog_prediction))
+
+
 def fit(train):
-    """Fit both branches on the training prefix supplied by the course driver."""
-    return fit_variant(train, True), baseline.fit(train)
+    """Choose each station's branch inside training, then refit both on the prefix."""
+    months = selection_months(train)
+    analog_sites = set()
+    if len(months) == N_FOLDS:
+        errors = paired_errors(train, months, fit_candidates, predict_candidates)
+        analog_sites = choose_by_station(errors)
+    return fit_candidates(train), frozenset(analog_sites)
 
 
 def predict_variant(models, history, forecast):
@@ -106,10 +126,15 @@ def predict_variant(models, history, forecast):
 
 def predict(models, history, forecast):
     """Return the 96 forecast slots in the supplied order, in MW."""
-    tree, ridge = models
-    historical_tree = predict_variant(tree, history, forecast)
+    if len(forecast) != POINTS or len(history) != DAYS * POINTS:
+        raise ValueError("Expected 96 forecast rows and 672 history rows")
+    (tree, ridge, analog), analog_sites = models
     irradiance_ridge = baseline.predict(ridge, history, forecast)
-    return average_predictions(historical_tree, irradiance_ridge)
+    if forecast.site.iloc[0] in analog_sites:
+        adaptive = predict_analog(analog, forecast)
+    else:
+        adaptive = predict_variant(tree, history, forecast)
+    return average_predictions(adaptive, irradiance_ridge)
 
 
 def average_predictions(left, right):
