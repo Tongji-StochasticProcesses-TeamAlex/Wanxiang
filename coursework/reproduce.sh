@@ -30,6 +30,8 @@ mkdir -p "$coursework/results"
   "$python_bin" evaluate.py extended
   "$python_bin" evaluate_analog.py
   "$python_bin" evaluate_structure.py
+  "$python_bin" evaluate_tuning.py
+  "$python_bin" evaluate_tuning.py --december-check
   "$python_bin" evaluate.py official
   "$python_bin" run.py
 )

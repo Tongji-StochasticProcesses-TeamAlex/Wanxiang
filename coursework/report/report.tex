@@ -278,6 +278,32 @@ C 站验证 & 预测日 & 树岭集成 & 相似日集成 & 下降（百分点）
 表中为 nMAE（\%）。确认组中，C 站相对上一版下降 8.1\%，其 GHI MAE 由原预报的 28.43 降到 23.77 W/m$^2$。C 站 10 月 15 日是退步最大的日期，加入历史后 GHI MAE 从原预报的 41.64 升到 52.21 W/m$^2$，功率 nMAE 由上一版 2.9395\% 升到 4.9094\%。12 月仅作锁定后回查，三站平均由 1.7982\% 升到 1.8255\%，C 站由 2.1714\% 降到 2.0130\%。
 
 \newpage
+\section*{第三题微调 · 参数替换的跨月检验}
+\subsection*{搜索范围与冻结规则}
+保持两阶段结构、七天历史特征和逐站功率曲线。原参数的辐照校准树最多 15 个叶节点，每叶至少 96 个样本，用加权绝对误差拟合条件中位数，校准后辐照的融合权重为 0.75。以原参数为起点，分别试验叶节点数改为 7、11、23，每叶最少样本改为 192，或分位数改为 0.45、0.55。七种树设置各配校准权重 $\{0.35,0.50,0.65,0.75,0.85,1.00\}$，共 42 组。其余训练参数、特征及装机裁剪统一。
+
+3--7 月每月初在此前历史上拟合，用当月全部预测日筛选。先在月份内平均，再按月份和场站等权汇总。候选需同时降低三站平均和 C 站的 nMAE，两项相对降幅均值最高者进入复核。按该规则冻结的候选有 11 个叶节点，校准权重为 0.65。
+
+\subsection*{8--11 月复核与交付选择}
+后段每月仍只用月初以前的数据拟合。复核有两组日期。第一组复用上一轮结构对照的 12 个日期，第二组采用此前从未作为预测目标的 25 个日期，合计 37 个不同日期、111 个场站日。较近日期可能共享一部分七天历史，因此结果按月等权汇总。替换条件预先规定为新日期组和合并组上的三站平均、C 站两项均下降。
+
+\noindent\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}
+\toprule
+滚动区间 & 原参数三站 & 候选三站 & 原参数 C 站 & 候选 C 站 \\
+\midrule
+3--7 月选型 & 3.4348 & 3.4225 & 3.4195 & 3.4010 \\
+8--11 月既有 12 个日期 & 2.1640 & 2.1050 & 2.0170 & 2.0689 \\
+8--11 月新增 25 个日期 & 2.5322 & 2.5324 & 2.1563 & 2.1172 \\
+8--11 月合并 37 个日期 & 2.3703 & 2.3621 & 2.1118 & 2.1188 \\
+\bottomrule
+\end{tabularx}
+
+各项均为 nMAE（\%）。新增日期上候选改善了 C 站，三站平均基本持平。合并后候选使三站平均下降 0.0082 个百分点，C 站升高 0.0070 个百分点。两项未共同改善，提交接口沿用已确认的 15 个叶节点和 0.75 校准权重。
+
+\subsection*{12 月事后回查}
+从已写入的参数决策读取原参数和冻结候选，按课程的 12 个样本复核。在该日期组，三站平均由原参数的 1.8255\% 变为候选的 1.9129\%，C 站由 2.0130\% 变为 2.0933\%。这组结果在参数决定之后生成。均值表和逐日误差见 \code{q3\_tuning\_confirmation\_summary.csv} 与 \code{q3\_tuning\_confirmation\_cases.csv}。
+
+\newpage
 \section{复现记录与参考文献}
 \subsection*{运行与材料}
 实验环境为 macOS arm64、Python 3.12.11。依赖从上游锁文件选取 CPU 路径用到的子集，其中 NumPy 1.26.4、pandas 2.1.4、scikit-learn 1.6.1、MLForecast 1.0.2、StatsForecast 2.0.2、Optuna 4.5.0 和 Matplotlib 3.10.6。第一题运行路线 B 的原版 PVOD 示例入口。三题运行命令见小组仓库 \code{coursework/README.md}。
@@ -290,6 +316,7 @@ C 站验证 & 预测日 & 树岭集成 & 相似日集成 & 下降（百分点）
 第一、二题 & \code{pvod/analyze.py}、\code{results/q1\_comparison.csv}、\code{results/q2\_scenarios.csv} \\
 第三题 & \code{student/solution.py}、\code{student/calibration.py}、\code{student/run.py} \\
 扩展与消融 & \code{student/evaluate\_structure.py}、\code{q3\_structure\_sites.csv}、\code{q3\_structure\_irradiance.csv}、\code{q2\_nwp\_ablation\_summary.csv} \\
+参数微调 & \code{student/evaluate\_tuning.py}、\code{q3\_tuning\_grid.csv}、\code{q3\_tuning\_decision.csv}、\code{q3\_tuning\_december.csv} \\
 \bottomrule
 \end{tabularx}
 

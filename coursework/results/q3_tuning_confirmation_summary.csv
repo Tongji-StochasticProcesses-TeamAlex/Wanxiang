@@ -1,0 +1,7 @@
+cohort,setting_id,mean_nmae,c_nmae
+FreshDates,3,2.53224721,2.15631863
+FreshDates,14,2.53238221,2.11718331
+ArchivedDates,3,2.16403590,2.01695005
+ArchivedDates,14,2.10503459,2.06893732
+AllConfirmation,3,2.37033508,2.11184420
+AllConfirmation,14,2.36209501,2.11883903

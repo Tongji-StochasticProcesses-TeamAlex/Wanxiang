@@ -10,11 +10,23 @@ POINTS = 96
 WEATHER_HISTORY_DAYS = 7
 
 
+@dataclass(frozen=True)
+class CalibrationSettings:
+    max_leaf_nodes: int = 15
+    min_samples_leaf: int = 96
+    quantile: float = 0.50
+    calibrated_weight: float = 0.75
+
+
+DEFAULT_SETTINGS = CalibrationSettings()
+
+
 @dataclass
 class Calibration:
     power_coefficients: dict
     irradiance_model: HistGradientBoostingRegressor
     uses_weather_history: bool = False
+    calibrated_weight: float = DEFAULT_SETTINGS.calibrated_weight
 
 
 def _weather_arrays(table, source):
@@ -68,7 +80,8 @@ def _append_weather_history(features, past):
     return np.concatenate((features, history_features), axis=-1)
 
 
-def fit_calibration(train, *, use_weather_history=False, weather_warmup=0):
+def fit_calibration(train, *, use_weather_history=False, weather_warmup=0,
+                    settings=DEFAULT_SETTINGS):
     warmup = WEATHER_HISTORY_DAYS if use_weather_history else weather_warmup
     coefficients = {}
     forecast_features = []
@@ -95,12 +108,15 @@ def fit_calibration(train, *, use_weather_history=False, weather_warmup=0):
         irradiance_ratios.append(observed[daylight] / forecast[daylight])
 
     features = np.concatenate(forecast_features)
+    median = settings.quantile == 0.50
     irradiance_model = HistGradientBoostingRegressor(
-        loss="absolute_error", learning_rate=0.07, max_iter=100, max_leaf_nodes=15,
-        min_samples_leaf=96, l2_regularization=4, early_stopping=False, random_state=42,
+        loss="absolute_error" if median else "quantile", quantile=None if median else settings.quantile,
+        learning_rate=0.07, max_iter=100, max_leaf_nodes=settings.max_leaf_nodes,
+        min_samples_leaf=settings.min_samples_leaf, l2_regularization=4,
+        early_stopping=False, random_state=42,
     )
     irradiance_model.fit(features, np.concatenate(irradiance_ratios), sample_weight=features[:, 0])
-    return Calibration(coefficients, irradiance_model, use_weather_history)
+    return Calibration(coefficients, irradiance_model, use_weather_history, settings.calibrated_weight)
 
 
 def _recent_efficiency_residual(coefficients, history):
@@ -115,13 +131,23 @@ def _recent_efficiency_residual(coefficients, history):
     return numerator / denominator
 
 
-def _calibrated_irradiance(model, history, raw_ghi, temperature):
+def _irradiance_features(raw_ghi, temperature, history):
     features = _forecast_features(raw_ghi, temperature)
-    if model.uses_weather_history:
+    if history is not None:
         daily = _observed_weather_days(history.sort_values("time"))
         features = _append_weather_history(features, daily[None, :, :])
-    multiplier = model.irradiance_model.predict(features[0]).reshape(raw_ghi.shape)
-    return np.clip(raw_ghi * (0.25 + 0.75 * multiplier), 0, 1.35)
+    return features[0]
+
+
+def _mix_irradiance(raw_ghi, multiplier, calibrated_weight):
+    return np.clip(raw_ghi * ((1 - calibrated_weight) + calibrated_weight * multiplier), 0, 1.35)
+
+
+def _calibrated_irradiance(model, history, raw_ghi, temperature):
+    weather_history = history if model.uses_weather_history else None
+    features = _irradiance_features(raw_ghi, temperature, weather_history)
+    multiplier = model.irradiance_model.predict(features).reshape(raw_ghi.shape)
+    return _mix_irradiance(raw_ghi, multiplier, model.calibrated_weight)
 
 
 def predict_irradiance(model, history, forecast):
