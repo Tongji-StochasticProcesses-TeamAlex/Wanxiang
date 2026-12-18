@@ -27,6 +27,7 @@ mkdir -p "$coursework/results"
   cd "$coursework/student"
   "$python_bin" evaluate.py dev --initial
   "$python_bin" evaluate.py dev
+  "$python_bin" evaluate.py extended
   "$python_bin" evaluate.py official
   "$python_bin" run.py
 )

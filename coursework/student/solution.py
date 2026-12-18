@@ -1,13 +1,14 @@
-"""Day-ahead median power forecasts, with optional seven-day calibration input."""
+"""Day-ahead power forecasts from two complementary fitted models."""
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from sklearn.ensemble import HistGradientBoostingRegressor
 
+import baseline
+
 POINTS = 96
 DAYS = 7
 HISTORY_COLUMNS = ["nwp_ghi", "lmd_ghi", "power_mw", "capacity_mw"]
-USE_HISTORY = True
 
 
 def _weather(frame):
@@ -81,12 +82,12 @@ def fit_variant(train, use_history, *, irradiance_scaled=True):
 
 
 def fit(train):
-    """Fit one model per station on the training prefix supplied by the driver."""
-    return fit_variant(train, USE_HISTORY)
+    """Fit both branches on the training prefix supplied by the course driver."""
+    return fit_variant(train, True), baseline.fit(train)
 
 
-def predict(models, history, forecast):
-    """Return the 96 forecast slots in the supplied order, in MW."""
+def predict_variant(models, history, forecast):
+    """Estimate power using the previously submitted conversion-ratio tree."""
     fitted, use_history, irradiance_scaled = models
     if len(forecast) != POINTS or len(history) != DAYS * POINTS:
         raise ValueError("Expected 96 forecast rows and 672 history rows")
@@ -99,6 +100,18 @@ def predict(models, history, forecast):
     if irradiance_scaled:
         fraction *= weather[0, :, 0]
     prediction = np.clip(fraction, 0, 1) * forecast.capacity_mw.to_numpy()
-    # Under zero forecast irradiance, the near-zero rule is fixed for both variants.
     prediction[forecast.nwp_ghi.to_numpy() <= 0] = 0
     return prediction
+
+
+def predict(models, history, forecast):
+    """Return the 96 forecast slots in the supplied order, in MW."""
+    tree, ridge = models
+    historical_tree = predict_variant(tree, history, forecast)
+    irradiance_ridge = baseline.predict(ridge, history, forecast)
+    return average_predictions(historical_tree, irradiance_ridge)
+
+
+def average_predictions(left, right):
+    """The fixed equal-weight combination used for training comparisons and inference."""
+    return 0.5 * (left + right)

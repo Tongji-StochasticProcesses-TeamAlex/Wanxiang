@@ -7,7 +7,7 @@
 | 实验报告 | [PDF](实验报告.pdf) · [LaTeX 源稿](report/report.tex) |
 | 第一题、第二题 | [`reproduce.sh`](reproduce.sh) · [`pvod/analyze.py`](pvod/analyze.py) |
 | 第三题提交接口 | [`student/solution.py`](student/solution.py) · [原版 `run.py`](student/run.py) |
-| 第三题基线、扩展验证 | [`student/baseline.py`](student/baseline.py) · [`student/evaluate.py`](student/evaluate.py) |
+| 第三题基线、候选和扩展验证 | [`student/baseline.py`](student/baseline.py) · [`student/calibration.py`](student/calibration.py) · [`student/evaluate.py`](student/evaluate.py) |
 | 源数据对应的汇总表和报告插图 | [`results/`](results/) |
 | 7 分钟汇报安排和可用素材 | [汇报素材](report/汇报素材.md) |
 
@@ -39,6 +39,8 @@ bash reproduce.sh
 
 第一题直接调用上游 PVOD 入口。第二题复用上游数据加载和 `train_validation_test`，统一用一套测试区间和窗口预测。第一、二题均采用 96 步预测、96 步步长、96 步日周期。AutoRidge 的 MLForecast 1.0.2 原生 Optuna TPE 种子为 0，上游样例图种子为 42。
 
+第二题在三方法比较以外增加了成对消融。两组逐步岭回归均加入前一日同刻功率，具有相同的训练区间、参数、预测点和起点观测。仅一组额外使用未来预报辐照。逐窗误差记录在 [`q2_nwp_ablation_windows.csv`](results/q2_nwp_ablation_windows.csv)。
+
 ```bash
 # 第一题，当前目录为 coursework
 cd ../packages/energy-expert
@@ -55,11 +57,14 @@ python pvod/analyze.py q2
 # 第三题，当前目录为 coursework
 cd student
 python evaluate.py dev --initial  # 初版直接回归的失败诊断，可单独复算
-python evaluate.py dev            # 三个额外的前向开发折
+python evaluate.py dev            # 原方案的三个开发折
+python evaluate.py extended       # 3–11 月九个滚动折，共 81 个场站日
 python evaluate.py official       # 课程规定的公开训练数据留出验证
 python run.py                     # 老师原版驱动调用提交接口
 ```
 
-第三题的直方图梯度提升树使用 `random_state=42`，关闭随机早停，按日期向前验证。预测接口始终接收同一场站的 672 行过去观测和 96 行次日预报，返回同顺序的 96 个 MW 值。第三题指标为包括夜间的 nMAE，以百分比报告。课程留出结果来自发放的 2025 年公开训练数据，教师盲测使用之后的独立数据。
+第三题提交方案是课程原版逐站辐照岭回归和上一版历史转换比树的等权集成。直方图梯度提升树使用 `random_state=42`，关闭随机早停。九个扩展滚动折按 3–8 月和 9–11 月汇总，每折使用月初前的整段数据拟合，并评估该月三个互不重叠的八日段。另一个先校准辐照再预测功率的候选保留在消融实验中。
+
+预测接口接收同一场站的 672 行过去观测和 96 行次日预报，返回同顺序的 96 个 MW 值。提交接口使用 `solution.py` 和 `baseline.py`。第三题指标为包括夜间的 nMAE，以百分比报告。新方案课程留出为 **1.6497%**，旧方案为 **1.7279%**。这次改版参考了已知留出成绩，教师盲测使用之后的独立数据。
 
 重编报告需要 XeLaTeX、CTeX 和 Fandol 字体。进入 `report/` 后执行两轮 `xelatex -interaction=nonstopmode -halt-on-error -jobname=实验报告 -output-directory=.. report.tex`。报告依赖 `results/` 中的矢量图。原始逐点输出由脚本写到被忽略的 `results/q1/`、`results/q2/` 和 `results/student_predictions.csv`。

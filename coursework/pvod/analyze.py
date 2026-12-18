@@ -16,7 +16,9 @@ from eneygyexpert.data import ForecastData
 from eneygyexpert.pipeline import train_validation_test
 from eneygyexpert.rolling_models import create_model
 from eneygyexpert.rolling_models.report import save_pipeline_result
+from eneygyexpert.test_rolling import rolling_test_forecast
 from eneygyexpert.tuning import GridTunedWindowModel, direct_ridge_grid
+from eneygyexpert.window_models import DirectRidgeWindowModel
 from pvod_split_pipeline import load_station
 
 H = 96
@@ -24,6 +26,7 @@ MODELS = ("SeasonalNaive", "AutoRidge", "NWPDirectRidge")
 COLORS = dict(zip(MODELS, ["#d48142", "#5366a7", "#008276"], strict=True))
 FUTURE_IRRADIANCE = ("nwp_globalirrad", "nwp_directirrad")
 OBSERVED_IRRADIANCE = "lmd_totalirrad"
+DAILY_LAG = "power_previous_day"
 
 
 def save_figure(fig, out, name):
@@ -118,6 +121,48 @@ def scenario_analysis(frame, forecasts, boundaries, out):
     weather.grid(alpha=0.2)
     save_figure(fig, out, "q2_case")
     print(scores.to_string(index=False), flush=True)
+    return windows
+
+
+def nwp_ablation(frame, result, windows, out):
+    """Add the same available daily power lag to both arms, masking only NWP."""
+    history = frame.assign(**{DAILY_LAG: frame.y.shift(H, fill_value=0)})
+    known = (DAILY_LAG, *FUTURE_IRRADIANCE)
+    data = ForecastData(history, "15min", historical_covariate_cols=(OBSERVED_IRRADIANCE, *known),
+                        future_covariate_cols=known,
+                        future_covariates=history[["unique_id", "ds", *known]])
+    params = result.fixed_models[MODELS[-1]].get_params()
+
+    def forecast(name, columns):
+        model = DirectRidgeWindowModel(**(params | {"future_covariate_cols": columns, "alias": name}))
+        return rolling_test_forecast(
+            data, model, test_start=result.boundaries["test_start"],
+            test_end=result.boundaries["test_end"], h=H, step_size=H, seasonality=H,
+        ).forecasts[["origin", "lead", "absolute_error"]]
+
+    full = forecast("DailyRidgeWithNWP", known)
+    reduced = forecast("DailyRidgeWithoutNWP", (DAILY_LAG,))
+    pairs = full.merge(
+        reduced, on=["origin", "lead"],
+        how="outer", validate="one_to_one", suffixes=("_with_nwp", "_without_nwp"),
+    )
+    if pairs.isna().any().any():
+        raise ValueError("Weather ablation must have the same held-out points")
+    per_window = pairs.groupby("origin", as_index=False).agg(
+        mae_with_nwp=("absolute_error_with_nwp", "mean"),
+        mae_without_nwp=("absolute_error_without_nwp", "mean"),
+    ).merge(windows[["origin", "scenario"]], on="origin", validate="one_to_one")
+    per_window["mae_reduction"] = per_window.mae_without_nwp - per_window.mae_with_nwp
+    per_window["with_nwp_wins"] = per_window.mae_reduction.gt(0)
+    by_scene = per_window.groupby("scenario").agg(
+        windows=("origin", "size"), with_nwp_mae=("mae_with_nwp", "mean"),
+        without_nwp_mae=("mae_without_nwp", "mean"),
+        mean_reduction=("mae_reduction", "mean"), median_reduction=("mae_reduction", "median"),
+        with_nwp_wins=("with_nwp_wins", "sum"),
+    )
+    per_window.to_csv(out / "q2_nwp_ablation_windows.csv", index=False, float_format="%.8f")
+    by_scene.to_csv(out / "q2_nwp_ablation_summary.csv", float_format="%.8f")
+    print(by_scene.to_string(), flush=True)
 
 
 def q2(csv, out):
@@ -141,7 +186,8 @@ def q2(csv, out):
     expected = combined.groupby(["origin", "lead"]).model.nunique()
     if not expected.eq(len(MODELS)).all():
         raise ValueError("Methods do not share evaluation windows")
-    scenario_analysis(frame, combined, result.boundaries, out)
+    windows = scenario_analysis(frame, combined, result.boundaries, out)
+    nwp_ablation(frame, result, windows, out)
 
 
 def main():
