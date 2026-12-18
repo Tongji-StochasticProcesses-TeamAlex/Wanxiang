@@ -45,7 +45,7 @@
 \section*{摘要}
 光伏场站的功率观测序列可视为离散时间随机过程的一条样本路径。本文围绕同一问题开展三项实验：在真实场站样例复现滚动评测，比较模型对辐照变化的敏感性，再在课程模拟场站上检验历史观测能否改善次日功率预测。
 
-在 PVOD 样例的 32 个完整测试窗口上，AutoRidge 的 MAE 为 0.3504，低于 SeasonalNaive 的 0.3727。三方法比较中，NWPDirectRidge 在高变化组的 MAE 最低，SeasonalNaive 在低变化组的 MAE 最低。给定相同的前一日同刻功率，成对消融仍显示预报在高变化组收益更明显。对模拟场站，新增按训练内验证选择相似日分支的规则。C 站在 8--11 月 68 个不同预测日的 nMAE 由 2.4473\% 降至 2.3738\%，11 月退步。规则锁定后的 12 月回查显示，三站平均 nMAE 由上一版的 1.6497\% 升至 1.7982\%。
+在 PVOD 样例的 32 个完整测试窗口上，AutoRidge 的 MAE 为 0.3504，低于 SeasonalNaive 的 0.3727。三方法比较中，NWPDirectRidge 在高变化组的 MAE 最低，SeasonalNaive 在低变化组的 MAE 最低。成对消融仍显示预报在高变化组收益更明显。对模拟场站，提交模型先用近七天观测校准辐照预报，再以逐站功率曲线预测次日出力。用 3--7 月的错开窗口选型，8--11 月确认组的平均 nMAE 从上一版 2.4364\% 降到 2.1640\%，C 站从 2.1937\% 降到 2.0170\%。12 月回查中三站平均从 1.7982\% 升到 1.8255\%，C 站改善。
 
 \subsection*{实验路线}
 \noindent\begin{tabularx}{\linewidth}{@{}p{3.05cm}p{3.6cm}>{\raggedright\arraybackslash}X@{}}
@@ -54,7 +54,7 @@
 \midrule
 路线 B 工作流复现 & PVOD \code{station00.csv} & 连续区间按时间做 60/20/20 划分，训练内调参，验证排名，滚动测试 \\
 三方法和场景比较 & 同一 PVOD 样例 & 两个辐照预报变化场景使用完全匹配的测试点，分析最高平均误差窗口 \\
-次日预测自主研究 & 课程模拟的 A、B、C 站 & 历史集成与消融，训练内选站，C 站错开日期的跨月复核 \\
+次日预测自主研究 & 课程模拟的 A、B、C 站 & 辐照与功率分阶段建模，错开预测日期选型、确认与历史消融 \\
 \bottomrule
 \end{tabularx}
 \vspace{0.7em}
@@ -248,7 +248,34 @@ C 站验证 & 预测日 & 树岭集成 & 相似日集成 & 下降（百分点）
 
 \chart{0.88}{q3_analog_c_station}{图 4　C 站逐月配对 nMAE。着色区为 8--11 月联合复核。}
 
-联合复核相对下降约 3.0\%，8、9、10 月改善，11 月退步。12 月只在规则固定后回查，C 站由 1.7261\% 升到 2.1714\%，A、B 两站保持原预测，三站平均由 1.6497\% 升到 1.7982\%。相似日匹配的收益随月份变化，天气分布差异是待检验的解释。
+相似日版本在联合复核中相对下降约 3.0\%，8、9、10 月改善，11 月退步。12 月只在规则固定后回查，C 站由 1.7261\% 升到 2.1714\%，A、B 两站保持原预测，三站平均由 1.6497\% 升到 1.7982\%。相似日匹配的收益随月份变化，天气分布差异是待检验的解释。
+
+\newpage
+\section*{第三题定案 · 先校准辐照，再预测功率}
+在 C 站确认组的 12 个预测日上，对同一功率映射仅替换辐照输入，nMAE 从预报辐照下的 2.4099\% 降为实测辐照下的 0.2708\%。这个事后诊断保留同一预报温度，进一步比较辐照校准与历史信息加入的位置。
+
+\subsection*{结构与验证协议}
+沿用辐照比的加权绝对误差。把历史日的平均实测 GHI、实测与预报日总量的对数比、相对时点变化量做成日摘要，加入前一日值和七日均值，共 6 个特征。辐照模型用三站训练期联合拟合，将其校准结果与原预报按 $3:1$ 融合，再用逐站功率曲线转换为 MW。两种辐照拟合都从训练期第八天开始，保证加入历史的对照使用相同的目标点。
+
+每月 5、15、23 日作预测日，避开此前使用过的预测日。同一场站任意两个八日样本的历史和目标区间都不重叠。每月初重新拟合一次。用 3--7 月的 45 个场站日选择结构，差距在 0.03 个百分点以内时优先取结构较简单者。8--11 月的 36 个场站日用于确认，要求三站平均优于原版岭回归和上一版，且 C 站优于或持平上一版。
+
+\noindent\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+\toprule
+结构 & 选型组三站 & 确认组三站 & 确认组 C 站 \\
+\midrule
+原版岭回归 & 4.0678 & 2.4536 & 2.4359 \\
+上一版相似日选站集成 & 3.9393 & 2.4364 & 2.1937 \\
+原始辐照预报直接映射 & 3.9486 & 2.2201 & 2.4099 \\
+辐照校准与功率映射 & 3.9332 & 2.1744 & 2.1693 \\
+只在功率映射中加历史 & 3.9407 & 2.1800 & 2.1634 \\
+只在辐照校准中加历史 & \textbf{3.7845} & \textbf{2.1640} & \textbf{2.0170} \\
+两阶段都加历史 & 3.7913 & 2.1782 & 2.0249 \\
+\bottomrule
+\end{tabularx}
+
+\chart{0.88}{q3_structure}{图 5　新日期的三站平均 nMAE。着色区为锁定结构后的确认组。}
+
+表中为 nMAE（\%）。确认组中，C 站相对上一版下降 8.1\%，其 GHI MAE 由原预报的 28.43 降到 23.77 W/m$^2$。C 站 10 月 15 日是退步最大的日期，加入历史后 GHI MAE 从原预报的 41.64 升到 52.21 W/m$^2$，功率 nMAE 由上一版 2.9395\% 升到 4.9094\%。12 月仅作锁定后回查，三站平均由 1.7982\% 升到 1.8255\%，C 站由 2.1714\% 降到 2.0130\%。
 
 \newpage
 \section{复现记录与参考文献}
@@ -261,8 +288,8 @@ C 站验证 & 预测日 & 树岭集成 & 相似日集成 & 下降（百分点）
 \midrule
 一键运行 & \code{reproduce.sh}、\code{requirements.txt} \\
 第一、二题 & \code{pvod/analyze.py}、\code{results/q1\_comparison.csv}、\code{results/q2\_scenarios.csv} \\
-第三题 & \code{student/solution.py}、\code{student/station\_analog.py}、\code{student/run.py} \\
-扩展与消融 & \code{student/evaluate.py}、\code{student/evaluate\_analog.py}、\code{q2\_nwp\_ablation\_summary.csv}、\code{q3\_analog\_summary.csv} \\
+第三题 & \code{student/solution.py}、\code{student/calibration.py}、\code{student/run.py} \\
+扩展与消融 & \code{student/evaluate\_structure.py}、\code{q3\_structure\_sites.csv}、\code{q3\_structure\_irradiance.csv}、\code{q2\_nwp\_ablation\_summary.csv} \\
 \bottomrule
 \end{tabularx}
 
@@ -275,6 +302,6 @@ C 站验证 & 预测日 & 树岭集成 & 相似日集成 & 下降（百分点）
 \noindent [4] scikit-learn developers. \emph{HistGradientBoostingRegressor}，scikit-learn 1.6.1 API 文档。 \href{https://scikit-learn.org/1.6/modules/generated/sklearn.ensemble.HistGradientBoostingRegressor.html}{模型、绝对误差损失与样本权重接口}。\par
 
 \subsection*{独立完成的工作}
-按题目要求组织同窗口评测，定义仅依赖预报的场景阈值，并用成对消融核对预报信息的影响。第三题自行设计辐照加权转换比、历史统计量、相似日匹配和训练内选站规则，树模型拟合使用 scikit-learn。成员姓名与各自实际贡献待小组确认后补录。
+按题目要求组织同窗口评测，定义仅依赖预报的场景阈值，并用成对消融核对预报信息的影响。第三题自行设计辐照与功率的分阶段模型、历史特征及独立日期的验证与选型，树模型拟合使用 scikit-learn。成员姓名与各自实际贡献待小组确认后补录。
 
 \end{document}

@@ -1,4 +1,4 @@
-"""Day-ahead power forecasts from two complementary fitted models."""
+"""Calibrate next-day irradiance with recent weather, then convert it to power."""
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
@@ -6,6 +6,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 
 import baseline
 from analog_validation import N_FOLDS, choose_by_station, paired_errors, selection_months
+from calibration import fit_calibration, predict_calibration
 from station_analog import fit_analog, predict_analog
 
 POINTS = 96
@@ -96,7 +97,7 @@ def predict_candidates(candidates, history, forecast):
             average_predictions(ridge_prediction, analog_prediction))
 
 
-def fit(train):
+def fit_previous(train):
     """Choose each station's branch inside training, then refit both on the prefix."""
     months = selection_months(train)
     analog_sites = set()
@@ -124,7 +125,7 @@ def predict_variant(models, history, forecast):
     return prediction
 
 
-def predict(models, history, forecast):
+def predict_previous(models, history, forecast):
     """Return the 96 forecast slots in the supplied order, in MW."""
     if len(forecast) != POINTS or len(history) != DAYS * POINTS:
         raise ValueError("Expected 96 forecast rows and 672 history rows")
@@ -140,3 +141,15 @@ def predict(models, history, forecast):
 def average_predictions(left, right):
     """The fixed equal-weight combination used for training comparisons and inference."""
     return 0.5 * (left + right)
+
+
+def fit(train):
+    """Fit a pooled irradiance correction and a power curve for each station."""
+    return fit_calibration(train, use_weather_history=True)
+
+
+def predict(models, history, forecast):
+    """Return one day's 96 MW forecasts in the given order."""
+    if len(forecast) != POINTS or len(history) != DAYS * POINTS:
+        raise ValueError("Expected 96 forecast rows and 672 history rows")
+    return predict_calibration(models, history, forecast, correct_efficiency=False)

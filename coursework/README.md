@@ -7,7 +7,7 @@
 | 实验报告 | [PDF](实验报告.pdf) · [LaTeX 源稿](report/report.tex) |
 | 第一题、第二题 | [`reproduce.sh`](reproduce.sh) · [`pvod/analyze.py`](pvod/analyze.py) |
 | 第三题提交接口 | [`student/solution.py`](student/solution.py) · [原版 `run.py`](student/run.py) |
-| 第三题基线、候选和扩展验证 | [`student/baseline.py`](student/baseline.py) · [`student/evaluate.py`](student/evaluate.py) · [`student/evaluate_analog.py`](student/evaluate_analog.py) |
+| 第三题基线、候选和扩展验证 | [`student/baseline.py`](student/baseline.py) · [`student/evaluate_structure.py`](student/evaluate_structure.py) · [`student/evaluate.py`](student/evaluate.py) |
 | 源数据对应的汇总表和报告插图 | [`results/`](results/) |
 | 7 分钟汇报安排和可用素材 | [汇报素材](report/汇报素材.md) |
 
@@ -59,14 +59,15 @@ cd student
 python evaluate.py dev --initial  # 初版直接回归的失败诊断，可单独复算
 python evaluate.py dev            # 原方案的三个开发折
 python evaluate.py extended       # 3–11 月九个滚动折，共 81 个场站日
-python evaluate_analog.py         # 错开预测日期，C 站 68 个后段对照日
+python evaluate_analog.py         # 上一轮 C 站相似日复核
+python evaluate_structure.py      # 在第三组 27 个错开的预测日上验证模型结构
 python evaluate.py official       # 课程规定的公开训练数据留出验证
 python run.py                     # 老师原版驱动调用提交接口
 ```
 
-第三题使用同一条训练内规则给各场站选分支。共同分支是原版辐照岭回归，另一分支可为近七天历史转换比树，或按五种预报辐照特征匹配 24 个训练期相似日的转换比模型。两个分支按 1:1 平均。直方图梯度提升树使用 `random_state=42`，关闭随机早停。
+第三题提交方案先用次日预报和前七天的辐照统计校准预报 GHI，再将校准 GHI 和预报温度输入逐站功率曲线，输出裁剪到装机范围内。三站共用一个直方图梯度提升辐照校准器，训练目标为实测与预报辐照之比，预报辐照作权重。种子为 `random_state=42`，关闭随机早停。逐站功率曲线以训练期实测辐照和温度拟合。
 
-每个场站在 3–7 月的 5 个训练内滚动折均使用月初以前的数据拟合候选。相似日组合需要平均改善至少 0.10 个百分点，并在至少 3 个月胜出，才替换原分支。此次仅 C 站满足条件。冻结规则后，8–11 月对 C 站检查了 68 个预测日，nMAE 从 **2.4473%** 降到 **2.3738%**，11 月退步。12 月课程留出仅在规则固定后回查，三站平均从上一版的 **1.6497%** 升到 **1.7982%**。分月及逐日数据见 [`q3_analog_summary.csv`](results/q3_analog_summary.csv) 和 [`q3_analog_cases.csv`](results/q3_analog_cases.csv)。
+结构对照固定每月 5、15、23 日为预测日，同一场站任意两个八日样本互不重叠。3–7 月跨站选择结构，8–11 月 36 个场站日作确认。在确认组，三站平均 nMAE 由上一版的 **2.4364%** 降到 **2.1640%**，C 站由 **2.1937%** 降到 **2.0170%**。在辐照校准阶段引入历史优于在功率映射阶段再校正。12 月仅作定案后的回查，三站平均由 1.7982% 变为 1.8255%，C 站由 2.1714% 降为 2.0130%。参见[结构对照](results/q3_structure_sites.csv)、[辐照误差](results/q3_structure_irradiance.csv)和[逐日数据](results/q3_structure_cases.csv)。
 
 预测接口接收同一场站的 672 行过去观测和 96 行次日预报，返回同顺序的 96 个 MW 值。按课程接口运行时请保留 `student/` 下的辅助源码 `baseline.py`、`analog_validation.py`、`station_analog.py` 和 `calibration.py`。nMAE 以百分比报告，包含夜间点。教师盲测使用之后的独立数据。
 

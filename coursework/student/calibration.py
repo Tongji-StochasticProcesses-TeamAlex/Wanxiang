@@ -7,12 +7,14 @@ from numpy.lib.stride_tricks import sliding_window_view
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 POINTS = 96
+WEATHER_HISTORY_DAYS = 7
 
 
 @dataclass
 class Calibration:
     power_coefficients: dict
     irradiance_model: HistGradientBoostingRegressor
+    uses_weather_history: bool = False
 
 
 def _weather_arrays(table, source):
@@ -51,7 +53,23 @@ def _conversion_features(ghi, temperature):
     return np.column_stack((ghi.ravel(), (ghi ** 2).ravel(), (ghi * (temperature - 20) / 20).ravel()))
 
 
-def fit_calibration(train):
+def _observed_weather_days(station):
+    observed, _ = _weather_arrays(station, "lmd")
+    forecast, _ = _weather_arrays(station, "nwp")
+    mean_ghi = observed.mean(axis=1)
+    bias = np.log((observed.sum(axis=1) + 0.5) / (forecast.sum(axis=1) + 0.5))
+    variability = np.abs(np.diff(observed, axis=1)).mean(axis=1) / np.maximum(mean_ghi, 1e-6)
+    return np.column_stack((mean_ghi, bias, variability))
+
+
+def _append_weather_history(features, past):
+    daily = np.column_stack((past[:, -1, :], past.mean(axis=1)))
+    history_features = np.broadcast_to(daily[:, None, :], (*features.shape[:2], daily.shape[1]))
+    return np.concatenate((features, history_features), axis=-1)
+
+
+def fit_calibration(train, *, use_weather_history=False, weather_warmup=0):
+    warmup = WEATHER_HISTORY_DAYS if use_weather_history else weather_warmup
     coefficients = {}
     forecast_features = []
     irradiance_ratios = []
@@ -65,7 +83,13 @@ def fit_calibration(train):
         )
 
         forecast, forecast_temp = _weather_arrays(station, "nwp")
-        features = _forecast_features(forecast, forecast_temp)
+        features = _forecast_features(forecast, forecast_temp)[warmup:]
+        if use_weather_history:
+            daily = _observed_weather_days(station)
+            past = sliding_window_view(daily, WEATHER_HISTORY_DAYS, axis=0)[:-1].transpose(0, 2, 1)
+            features = _append_weather_history(features, past)
+        forecast = forecast[warmup:]
+        observed = observed[warmup:]
         daylight = forecast >= 0.02
         forecast_features.append(features[daylight])
         irradiance_ratios.append(observed[daylight] / forecast[daylight])
@@ -76,7 +100,7 @@ def fit_calibration(train):
         min_samples_leaf=96, l2_regularization=4, early_stopping=False, random_state=42,
     )
     irradiance_model.fit(features, np.concatenate(irradiance_ratios), sample_weight=features[:, 0])
-    return Calibration(coefficients, irradiance_model)
+    return Calibration(coefficients, irradiance_model, use_weather_history)
 
 
 def _recent_efficiency_residual(coefficients, history):
@@ -91,17 +115,31 @@ def _recent_efficiency_residual(coefficients, history):
     return numerator / denominator
 
 
-def predict_calibration(model, history, forecast, *, calibrate_irradiance=True):
+def _calibrated_irradiance(model, history, raw_ghi, temperature):
+    features = _forecast_features(raw_ghi, temperature)
+    if model.uses_weather_history:
+        daily = _observed_weather_days(history.sort_values("time"))
+        features = _append_weather_history(features, daily[None, :, :])
+    multiplier = model.irradiance_model.predict(features[0]).reshape(raw_ghi.shape)
+    return np.clip(raw_ghi * (0.25 + 0.75 * multiplier), 0, 1.35)
+
+
+def predict_irradiance(model, history, forecast):
+    """Return calibrated NWP irradiance in W/m² for held-out error analysis."""
+    raw_ghi, temperature = _weather_arrays(forecast, "nwp")
+    return 1000 * _calibrated_irradiance(model, history, raw_ghi, temperature).ravel()
+
+
+def predict_calibration(model, history, forecast, *, calibrate_irradiance=True,
+                        correct_efficiency=True):
     """Predict MW, using the raw NWP or an irradiance correction trained across sites."""
     coefficient = model.power_coefficients[forecast.site.iloc[0]]
     raw_ghi, temperature = _weather_arrays(forecast, "nwp")
     ghi = raw_ghi
     if calibrate_irradiance:
-        features = _forecast_features(raw_ghi, temperature)
-        multiplier = model.irradiance_model.predict(features[0]).reshape(raw_ghi.shape)
-        ghi = np.clip(raw_ghi * (0.25 + 0.75 * multiplier), 0, 1.35)
+        ghi = _calibrated_irradiance(model, history, raw_ghi, temperature)
     power = _conversion_features(ghi, temperature) @ coefficient
-    if history is not None:
+    if history is not None and correct_efficiency:
         delta = _recent_efficiency_residual(coefficient, history)
         power += 0.65 * delta * ghi.ravel()
     power[raw_ghi.ravel() <= 0] = 0

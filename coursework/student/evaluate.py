@@ -22,7 +22,8 @@ FUTURE_COLUMNS = ["site", "time", "capacity_mw", "nwp_ghi", "nwp_temp"]
 METHODS = ("SeasonalNaive", "OriginalRidge", "NWPOnly", "NWPWithHistory")
 EXTENDED_METHODS = (*METHODS, "PhysicalRaw", "PhysicalCalibrated", "PhysicalNoHistory",
                     "RawBlend", "CalibratedBlend", "TreeRidgeBlend", "TreeRidgeNoHistory")
-SUBMITTED = "StationSelectedBlend"
+PREVIOUS_SUBMISSION = "StationSelectedBlend"
+SUBMITTED = "WeatherHistoryConversion"
 
 
 def cases(table, start, blocks):
@@ -64,6 +65,7 @@ def evaluate(table, splits, *, initial=False, expanded=False, blocks=4):
         nwp = solution.fit_variant(train, False, irradiance_scaled=not initial)
         history_model = solution.fit_variant(train, True, irradiance_scaled=not initial)
         physical = fit_calibration(train) if expanded else None
+        previous = solution.fit_previous(train) if splits == OFFICIAL else None
         submitted = solution.fit(train) if splits == OFFICIAL else None
         for site, issue, history, truth in cases(table, start, blocks):
             forecast = truth[FUTURE_COLUMNS].copy()
@@ -78,6 +80,7 @@ def evaluate(table, splits, *, initial=False, expanded=False, blocks=4):
             if physical is not None:
                 predictions.update(expanded_predictions(physical, predictions, history, forecast))
             if submitted is not None:
+                predictions[PREVIOUS_SUBMISSION] = solution.predict_previous(previous, history, forecast)
                 predictions[SUBMITTED] = solution.predict(submitted, history, forecast)
             for method, prediction in predictions.items():
                 if prediction.shape != (96,) or not np.isfinite(prediction).all():
@@ -134,7 +137,7 @@ def main():
     by_site = samples.pivot_table(index=["fold", "site"], columns="method", values="nmae_pct")
     labels = EXTENDED_METHODS if expanded else METHODS
     if args.phase == "official":
-        labels = (*labels, SUBMITTED)
+        labels = (*labels, PREVIOUS_SUBMISSION, SUBMITTED)
     by_fold = by_site.groupby("fold").mean().reindex(columns=labels)
     by_fold.loc["Mean"] = by_fold.mean()
     if args.phase == "extended":
