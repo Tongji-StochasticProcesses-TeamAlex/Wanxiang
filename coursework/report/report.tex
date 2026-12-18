@@ -1,0 +1,230 @@
+\documentclass[UTF8,zihao=-4,scheme=chinese,fontset=fandol]{ctexart}
+\usepackage[a4paper,top=22mm,bottom=22mm,left=24mm,right=24mm,headheight=15pt]{geometry}
+\usepackage{amsmath,booktabs,tabularx,graphicx,fancyhdr,xcolor,hyperref}
+\definecolor{ink}{HTML}{18253A}
+\definecolor{accent}{HTML}{006F67}
+\definecolor{rulegray}{HTML}{D7E0E0}
+\hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent,
+  pdftitle={随机过程期末实验报告：次日光伏功率预测}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{accent}随机过程课程实验报告}
+\fancyhead[R]{\small\color{ink}光伏功率预测}
+\fancyfoot[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\ctexset{section={format=\Large\bfseries\color{ink},beforeskip=1ex,afterskip=0.7ex},
+  subsection={format=\large\bfseries\color{accent},beforeskip=0.8ex,afterskip=0.35ex}}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0.22em}
+\setlength{\tabcolsep}{7pt}
+\renewcommand{\arraystretch}{1.14}
+\linespread{1.16}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\chart}[3]{%
+  \begin{center}
+    \includegraphics[width=#1\linewidth]{../results/#2.pdf}\\[-1pt]
+    {\small #3}
+  \end{center}}
+
+\begin{document}
+\thispagestyle{empty}
+\noindent{\large\bfseries\color{accent}随机过程 · 期末小组实验}\\[1em]
+{\fontsize{30}{39}\selectfont\bfseries\color{ink}次日光伏功率预测\par}
+\vspace{0.4em}
+\noindent{\large 工作流复现、场景误差与历史校准实验}\par
+\vspace{1.2em}
+\noindent\textcolor{rulegray}{\rule{\linewidth}{1.1pt}}\par
+\vspace{0.4em}
+\noindent 小组 GitHub 组织 \quad
+\href{https://github.com/Tongji-StochasticProcesses-TeamAlex}{Tongji-StochasticProcesses-TeamAlex}\\
+\noindent 小组 Fork \quad
+\href{https://github.com/Tongji-StochasticProcesses-TeamAlex/Wanxiang}{Tongji-StochasticProcesses-TeamAlex/Wanxiang}\\
+\noindent 实验基于上游版本 \quad \code{065315cc5542dcdc6963332a47c5f21e691dbae8}\\
+\noindent 成员名单与实际分工 \quad 待小组确认后补录
+
+\section*{摘要}
+光伏场站的功率观测序列可视为离散时间随机过程的一条样本路径。本文围绕同一问题开展三项实验：在真实场站样例复现滚动评测，比较模型对辐照变化的敏感性，再在课程模拟场站上检验历史观测能否改善次日功率预测。
+
+在 PVOD 样例的 32 个完整测试窗口上，AutoRidge 的 MAE 为 0.3504，低于 SeasonalNaive 的 0.3727。加入天气预报的 NWPDirectRidge 在高变化场景达到 0.3332 MAE，在低变化场景的 MAE 则由 SeasonalNaive 取得最低值 0.1644。对模拟场站，用辐照度约束输出幅度，并让近七天的观测为转换比提供条件信息，课程留出验证三站平均 nMAE 为 1.7279\%。原版岭回归为 1.8383\%，移除历史特征后为 2.1920\%。场站 C 的误差高于原版岭回归，历史收益随月份和场站变化。
+
+\subsection*{实验路线}
+\noindent\begin{tabularx}{\linewidth}{@{}p{3.05cm}p{3.6cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+任务 & 数据 & 验证方式 \\
+\midrule
+路线 B 工作流复现 & PVOD \code{station00.csv} & 连续区间按时间做 60/20/20 划分，训练内调参，验证排名，滚动测试 \\
+三方法和场景比较 & 同一 PVOD 样例 & 两个辐照预报变化场景使用完全匹配的测试点，分析最高平均误差窗口 \\
+次日预测自主研究 & 课程模拟的 A、B、C 站 & 三个开发折、课程留出、原版基线和历史特征消融 \\
+\bottomrule
+\end{tabularx}
+\vspace{0.7em}
+
+\noindent\textbf{关键词}\quad 光伏出力 \quad 滚动预测 \quad 数值天气预报 \quad 历史校准
+
+\newpage
+\section{复现 Agentic Workflow}
+\subsection*{时间轴与可用信息}
+原项目随附的 \code{station00.csv} 有 28,896 行，间隔 15 分钟。沿用上游加载器按时间排序、对同刻记录保留第一条，从最后一个时间缺口之后取到序列终点，得到 15,802 个连续点（2018-12-31 01:30 至 2019-06-13 15:45），全程保持数据原单位。PVOD 的数据定义见文献 [1]，本实验实际输入为项目随附版本 [2]。
+
+\noindent\begin{tabularx}{\linewidth}{@{}lrrX@{}}
+\toprule
+阶段 & 点数 & 完整窗口 & 时间边界 \\
+\midrule
+训练 & 9,481 & 91（内层） & 截止 2019-04-08 19:30 \\
+验证 & 3,160 & 32 & 2019-04-08 19:45 至 2019-05-11 17:30 \\
+测试 & 3,161 & 32 & 2019-05-11 17:45 至 2019-06-13 15:45 \\
+\bottomrule
+\end{tabularx}
+
+\subsection*{调参、选择与测试}
+每个滚动起点 $t$ 只允许读取到时刻 $t$ 的历史。预测跨度、步长和日季节周期均为 96 点。SeasonalNaive 复制前一日同一槽位的功率。AutoRidge 在训练段内部滚动，通过 Optuna 测试 3 组设置。得分最低的搜索试验内层 MAE 为 0.21367，选择 96 步滞后、无截距，岭惩罚 $\alpha=4.56205$，并沿用原生选中的目标变换。两种模型均以历史功率为输入。
+
+验证段开始前用训练历史拟合，按验证 MAE 排名。为满足题目需要，设置 \code{top-k=2} 保留两模型。测试开始前用训练和验证段重新拟合选定模型，此后保持参数固定，每个新起点可滚入届时观测到的功率。每个模型验证、测试各预测 3,072 点。每个划分只评分完整窗口。
+
+\noindent\begin{tabularx}{\linewidth}{@{}Xrrrrr@{}}
+\toprule
+模型 & 验证排名 & 验证 MAE & 验证 RMSE & 测试 MAE & 测试 RMSE \\
+\midrule
+AutoRidge     & 1 & 0.4993 & 0.9614 & 0.3504 & 0.6973 \\
+SeasonalNaive & 2 & 0.5082 & 1.0319 & 0.3727 & 0.7758 \\
+\bottomrule
+\end{tabularx}
+
+\chart{0.95}{q1_window}{图 1　首个完整测试窗口。横轴为起点之后的 15 分钟步数。}
+
+\newpage
+\section{预测方法比较与误差分析}
+\subsection*{同窗口的三方法实验}
+在前两种方法上加入 NWPDirectRidge，调用上游的逐预测步岭回归和内层网格搜索。每个预测步以起点前的功率滞后、起点实测总辐照、目标步的预报总辐照和直射辐照拟合一个回归。上下文为 672 点，训练内网格为滞后数 $\{2,4\}$、$\alpha\in\{0.1,1.0\}$，选出滞后数 2 和 $\alpha=1.0$。输出下限为零。测试时三种模型只在相同的 32 个完整窗口上比较，测试总 MAE 依次为 0.3727、0.3504、0.2799。
+
+用预测起点即可计算的指标划分场景。令 $S_-$ 为前一个 96 点窗口的预报总辐照之和，$S_+$ 为待预测 96 点窗口的预报总辐照之和，逐点负辐照按零处理。定义
+\[
+D=\frac{|S_+-S_-|}{\max(S_+ + S_-,\,10^{-12})} .
+\]
+在训练段取与测试窗口起始时刻对齐的 97 组相邻窗口，确定 $D$ 中位数 0.02616。测试窗口中 $D$ 超过阈值的为高变化组，其余为低变化组。这个指数衡量两窗总量的相对差别，日内突变还需结合曲线诊断。
+
+\noindent\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{低变化 · 11 窗，1,056 点} & \multicolumn{2}{c}{高变化 · 21 窗，2,016 点} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+方法 & MAE & RMSE & MAE & RMSE \\
+\midrule
+SeasonalNaive  & \textbf{0.1644} & 0.3652 & 0.4818 & 0.9205 \\
+AutoRidge      & 0.2058 & 0.4281 & 0.4261 & 0.8030 \\
+NWPDirectRidge & 0.1782 & \textbf{0.3135} & \textbf{0.3332} & \textbf{0.6685} \\
+\bottomrule
+\end{tabularx}
+
+\subsection*{解释与适用条件}
+高变化组中，NWPDirectRidge 较 AutoRidge 的 MAE 下降 21.8\%。它能利用次日辐照变化的方向与幅度，尤其适合前日功率曲线代表性不足的样本。低变化组中，SeasonalNaive 的 MAE 最小，复制日周期能保留稳定出力的形态。NWPDirectRidge 在低变化组的 RMSE 仍最低，说明两种损失对少数较大误差的敏感性不同。所观察到的排序来自在同一批窗口上的描述性比较，也包含各模型结构与输入差异。
+
+可部署性还取决于预报的发布时点。按作业和项目路线，将归档 \code{nwp\_*} 当作预测起点可见的天气预报。项目样例缺少逐窗发布时间与版本记录，因此当前结果适用于该离线口径。
+
+\newpage
+\section*{第二题补充 · 高误差窗口}
+先按三个模型在同一窗口的平均 MAE 排序，再选最高者。2019-06-06 17:30 起点的下一窗口平均 MAE 为 0.7117，$D=0.6381$。时间标注沿用数据文件。
+
+\chart{0.96}{q2_case}{图 2　同一测试窗口的功率预测和辐照。实测辐照仅用于事后分析。}
+
+\noindent\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+\toprule
+模型 & MAE & 预测减实测的平均偏差 & 预测峰值\\
+\midrule
+SeasonalNaive  & 0.7166 & $-0.4163$ & 2.4434 \\
+AutoRidge      & 0.6412 & $-0.4642$ & 1.8775 \\
+NWPDirectRidge & 0.7773 & $-0.1195$ & 3.5459 \\
+\bottomrule
+\end{tabularx}
+
+实测功率在 6 月 7 日 04:15 达到 4.2082，当时实测总辐照为 881，预报仅 93.02。NWP 预报总辐照峰值出现在 06:15，当时预报为 740.92，实测为 294。早段的欠报和随后时段的高报共同造成相位偏差。NWPDirectRidge 的预测峰值也在 06:15，平均偏差较小，但 04:15 仅预测 0.4926，整窗 MAE 反而最大。
+
+这段曲线表明，天气驱动能减小部分幅值偏差，也会继承预报的时序错位。仅使用功率历史作为输入时，两个基线避开了这个预报错位，却都显著低估了实测峰值。遇到快速云量变化，选择模型应同时考虑预报的时序质量与近期功率曲线的可迁移性。
+
+\newpage
+\section{自主研究 · 辐照约束与历史校准}
+\subsection*{研究问题}
+次日 NWP 和日历信息相同的条件下，近七天观测能否补充天气持续性、预报偏差和场站转换效率的信息，从而降低次日功率的 nMAE？假设是加入历史校准特征可以降低平均验证误差，收益会受到站点与天气持续性的影响。课程数据由隐状态未知的 HMM 生成，每个场站单独预测，天气状态无需显式标注或还原 [3]。
+
+\subsection*{日内预测模型}
+令 $y_{s,t}=P_{s,t}/C_s$ 为归一化功率。次日 GHI 预报取非负后除以 1000，记为 $g_{s,t}$。每站使用绝对误差损失的直方图梯度提升树 [4]，以 $y_{s,t}/g_{s,t}$ 为目标，以 $g_{s,t}$ 为样本权重，只在 GHI 预报至少为 20 W/m$^2$ 的时点拟合转换比。这样加权的绝对损失正好对应归一化功率误差：
+\[
+g_{s,t}\,|y_{s,t}/g_{s,t}-\widehat r_{s,t}|
+  = |y_{s,t}-g_{s,t}\widehat r_{s,t}|,\qquad
+\widehat P_{s,t}=C_s\,\operatorname{clip}(g_{s,t}\widehat r_{s,t},0,1).
+\]
+预报 GHI 为零时输出零。树模型使用 160 次迭代、学习率 0.06、最多 23 个叶节点、叶节点至少 64 个样本和 $\ell_2$ 正则系数 5，固定随机种子 42，关闭随机早停。
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{3.15cm}X@{}}
+\toprule
+特征组 & 特征构造 \\
+\midrule
+次日预报与日历 & 同一时点的 GHI、温度和日内槽位，年内相位的正余弦，5 点 GHI 预报均值，及当日预报的 GHI 均值、峰值、绝对变化量均值和温度均值。 \\
+历史校准 & 对过去每个完整日计算实测 GHI 均值、实测减预报 GHI 均值、归一化功率总和与实测 GHI 总和的比值。用前一日、最近三日均值和七日均值形成 9 个特征。 \\
+\bottomrule
+\end{tabularx}
+
+训练样本的历史特征逐日向前构造，首七日只提供历史。预测日的实测气象和目标功率只进入评测。在一次调用中模型用该站 672 行历史和 96 行预报产出 96 个 MW 值。每站参数训练一次，同一轮评测中保持固定。
+
+\subsection*{开发折与方案锁定}
+三个开发折分别在 5 月 1 日、8 月 1 日、10 月 28 日开始，拟合使用各截止日前的全部可用数据。每折从之后 32 天取四个不重叠的八日区间，每一区间前七天作输入、第八天作预测日，每折 12 个场站日。初版直接对全天归一化功率做绝对误差回归，5 月两种树均得到 12.8528\% nMAE。辐照加权转换比改法把同一开发折的带历史误差降到 3.3322\%。在查看 12 月留出集之前固定了转换比模型和历史特征。
+
+\newpage
+\section*{第三题结果 · 消融、场站差异与案例}
+\noindent\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}
+\toprule
+开发折 & 前日同刻 & 原版岭回归 & 仅 NWP & 加历史 \\
+\midrule
+5 月 & 4.2265 & 2.5829 & 3.4680 & 3.3322 \\
+8 月 & 3.5178 & 3.1824 & 2.8878 & 2.6276 \\
+11 月 & 3.4241 & 2.5829 & 2.0284 & 2.2046 \\
+三折平均 & 3.7228 & 2.7827 & 2.7947 & \textbf{2.7215} \\
+\bottomrule
+\end{tabularx}
+
+课程规定留出训练截至 11 月 29 日，验证日为 12 月 7、15、23 和 31 日，共 12 个场站日、1,152 个预测点。站内 nMAE 以全部时点绝对误差的均值除以装机容量，乘以 100 得到百分比，再对三站等权平均。
+
+\noindent\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}
+\toprule
+课程留出 & 前日同刻 & 原版岭回归 & 仅 NWP & 加历史 \\
+\midrule
+A 站 & 1.9538 & 1.8259 & 1.8015 & \textbf{1.4857} \\
+B 站 & 2.0780 & 2.0220 & 1.9519 & \textbf{1.3616} \\
+C 站 & 3.3862 & \textbf{1.6672} & 2.8227 & 2.3363 \\
+三站平均 & 2.4727 & 1.8383 & 2.1920 & \textbf{1.7279} \\
+\bottomrule
+\end{tabularx}
+
+两表单位均为 nMAE（\%）。课程留出中加入历史后较同模型消融降低 0.4642 个百分点，较原版岭回归降低 0.1105 个百分点（相对 6.0\%）。开发集只在两折获得历史增益，C 站在留出集仍落后于原版岭回归。结果支持平均增益的假设，样本量和站点差异限制了对未来盲测的推断。
+
+\chart{0.88}{q3_case}{图 3　最终模型误差最大的课程留出窗口（A 站，2025-12-07）。}
+
+该日 11:45 实测 GHI 为 618.23 W/m$^2$，预报为 333.23 W/m$^2$。实测峰值 4.1202 MW，加入历史后同一时点预测 2.7206 MW，原版模型预测 2.1074 MW。历史信息部分补偿了欠报，该窗口仍有 2.8885\% nMAE。
+
+\newpage
+\section{复现记录与参考文献}
+\subsection*{运行与材料}
+实验环境为 macOS arm64、Python 3.12.11。依赖从上游锁文件选取 CPU 路径用到的子集，其中 NumPy 1.26.4、pandas 2.1.4、scikit-learn 1.6.1、MLForecast 1.0.2、StatsForecast 2.0.2、Optuna 4.5.0 和 Matplotlib 3.10.6。第一题运行路线 B 的原版 PVOD 示例入口。三题运行命令见小组仓库 \code{coursework/README.md}。
+
+\noindent\begin{tabularx}{\linewidth}{@{}p{3cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+用途 & 文件 \\
+\midrule
+一键运行 & \code{reproduce.sh}、\code{requirements.txt} \\
+第一、二题 & \code{pvod/analyze.py}、\code{results/q1\_comparison.csv}、\code{results/q2\_scenarios.csv} \\
+第三题 & \code{student/solution.py}、\code{student/evaluate.py}、\code{student/run.py} \\
+误差分析 & \code{q2\_diagnostics.csv}、\code{q2\_case\_scores.csv}、\code{q3\_official\_cases.csv} \\
+\bottomrule
+\end{tabularx}
+
+一键复现重生成原始滚动预测、逐窗口误差和插图。第一题的 AutoRidge 原生搜索种子为 0，上游抽图种子为 42。图 1 固定选首个测试窗口。第三题在相同时间切分上复现原始岭回归基线，并运行逐字节不变的教师 \code{run.py}。教师的未来盲测成绩待课程评测。
+
+\subsection*{参考文献}
+\noindent [1] Yao, T., Wang, J., Wu, H., Zhang, P., Li, S., Wang, Y., Chi, X., and Shi, M. A photovoltaic power output dataset: Multi-source photovoltaic power output dataset with Python toolkit. \emph{Solar Energy}, 230, 122--130, 2021. \href{https://doi.org/10.1016/j.solener.2021.09.050}{DOI 10.1016/j.solener.2021.09.050}。\par
+\noindent [2] SLAI-wanxiang-automl. \emph{明月·万象}，路线 B 快速入门、PVOD 样例说明及滚动评测源码，2026。 \href{https://github.com/SLAI-wanxiang-automl/Wanxiang/tree/065315cc5542dcdc6963332a47c5f21e691dbae8}{实验所用上游版本}。\par
+\noindent [3] 《随机过程期末作业》与 \emph{Wanxiang\_PV\_Student} 学生包，课程发放材料，2026。\par
+\noindent [4] scikit-learn developers. \emph{HistGradientBoostingRegressor}，scikit-learn 1.6.1 API 文档。 \href{https://scikit-learn.org/1.6/modules/generated/sklearn.ensemble.HistGradientBoostingRegressor.html}{模型、绝对误差损失与样本权重接口}。\par
+
+\subsection*{独立完成的工作}
+按题目要求组织同窗口评测并定义仅依赖预报的场景阈值，再按事先明确的排序规则定位三个模型平均误差最大的窗口。第三题自行设计辐照加权转换比、历史统计量、开发折与消融，底层拟合器使用 scikit-learn。成员姓名与各自实际贡献待小组确认后补录。
+
+\end{document}

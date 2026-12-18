@@ -1,0 +1,11 @@
+__pycache__/
+.venv/
+student/train.csv
+results/q1/
+results/q2/
+results/q1.log
+results/student_predictions.csv
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc

@@ -1,0 +1,7 @@
+scenario,model,windows,points,mae,rmse
+high_change,AutoRidge,21,2016,0.42606865,0.80302445
+high_change,NWPDirectRidge,21,2016,0.33323482,0.66851113
+high_change,SeasonalNaive,21,2016,0.48183767,0.92050081
+low_change,AutoRidge,11,1056,0.20582093,0.42809192
+low_change,NWPDirectRidge,11,1056,0.17815560,0.31353851
+low_change,SeasonalNaive,11,1056,0.16440207,0.36516676

@@ -1,0 +1,2 @@
+train_windows_for_threshold,threshold,case_origin,case_scenario,case_nwp_change,case_mean_mae,case_peak_power,case_nwp_ghi_sum,case_observed_ghi_sum
+97,0.02615843,2019-06-06 17:30:00,high_change,0.63807685,0.71170231,4.20820300,15503.39000000,17620
