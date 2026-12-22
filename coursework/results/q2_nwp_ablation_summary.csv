@@ -1,3 +1,0 @@
-scenario,windows,with_nwp_mae,without_nwp_mae,mean_reduction,median_reduction,with_nwp_wins
-high_change,21,0.32157920,0.49852603,0.17694684,0.17512500,17
-low_change,11,0.16715962,0.21874374,0.05158412,0.04818820,6

@@ -1,0 +1,8 @@
+/q12/results/
+/analysis/results/
+/q3/prediction.csv
+/tex/*.aux
+/tex/*.log
+/tex/*.out
+/tex/*.toc
+/tex/main.pdf

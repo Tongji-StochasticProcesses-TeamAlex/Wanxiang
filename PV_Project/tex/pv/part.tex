@@ -1,0 +1,134 @@
+\begingroup
+\setlength{\intextsep}{8pt plus 1pt minus 1pt}
+\renewcommand{\arraystretch}{1.08}
+\section{滚动预测与模型选择}\label{qone}
+\subsection{时间划分与可用信息}
+采用 PVOD 数据\cite{pvod}，按明月·万象路线 B\cite{wanxiang} 复现滚动评测。项目随附的 \texttt{station00.csv} 有 28,896 行。按时间排序，同一时刻保留第一条，从最后一个时间缺口后取至序列末尾，得到 15,802 个间隔 15 分钟的连续观测点。按时间顺序以 $60\%/20\%/20\%$ 划分，沿用原始功率与辐照单位，时间按原文件标记。
+
+\begin{table}[H]
+\centering\small
+\caption{连续观测段的时间划分与完整预测窗口}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrll@{}}
+\toprule
+阶段 & 观测点 & 完整窗口 & 起始时刻 & 结束时刻 \\
+\midrule
+训练 & 9,481 & 91（内层） & 2018-12-31 01:30 & 2019-04-08 19:30 \\
+验证 & 3,160 & 32 & 2019-04-08 19:45 & 2019-05-11 17:30 \\
+测试 & 3,161 & 32 & 2019-05-11 17:45 & 2019-06-13 15:45 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{训练内调参、验证排名与滚动测试}
+按滚动起点评价的思路\cite{tashman}，起点 $t$ 只可读取截至该时刻的功率。预测跨度、步长和日周期均为 96 步。\mbox{SeasonalNaive} 复制前一天同刻的功率。AutoRidge 在训练段内用 Optuna 试验 3 组配置，其中 2 组取得有限误差。最优组内层 MAE 为 0.21367，采用 96 步滞后、无截距、岭惩罚 $\alpha=4.56205$，沿用自动选定的目标变换。
+
+用训练段拟合后按验证 MAE 排名，设 \texttt{top-k=2} 保留两种方法。测试前合并训练和验证数据重新拟合，此后固定参数，滚动更新功率观测。仅评估完整窗口，验证和测试各计 3,072 点。
+
+\begin{table}[H]
+\centering\small
+\caption{两种历史功率模型的验证排名与误差}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+模型 & 排名 & 验证 MAE & 验证 RMSE & 测试 MAE & 测试 RMSE \\
+\midrule
+AutoRidge & 1 & 0.4993 & 0.9614 & \textbf{0.3504} & \textbf{0.6973} \\
+SeasonalNaive & 2 & 0.5082 & 1.0319 & 0.3727 & 0.7758 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.87\linewidth]{pv/q1-window.pdf}
+\caption{首个测试窗口的功率曲线。横轴从预测起点后第一个 15 分钟开始计步。}
+\label{fig:pv-first}
+\end{figure}
+
+AutoRidge 的测试 MAE 比 SeasonalNaive 低 $6.0\%$，但两种方法都错过了图~\ref{fig:pv-first} 中第 48 步的功率急降。此时前日同刻功率为 3.7758，实测仅 0.2461。
+
+\clearpage
+\section{天气变化与预测误差}\label{qtwo}
+\subsection{用预测时已知的辐照信息划分场景}
+Bacher 等\cite{bacher}比较了历史功率与数值天气预报（NWP）在不同预测时长下的作用。这里固定为次日预测，按辐照变化分组。增加 \mbox{NWPDirectRidge}，与前两种方法在相同的 32 个测试窗口上比较。该模型为每个预测步单独拟合岭回归，输入为近期功率、起点实测总辐照，以及目标时刻的预报总辐照和直射辐照。历史窗口长度为 672 点，训练段内搜索滞后数 $\{2,4\}$ 和 $\alpha\in\{0.1,1.0\}$，选出 2 个滞后项和 $\alpha=1.0$，预测下限设为零。
+
+把负的预报辐照置零，记前一个和待预测的 96 点窗口内预报总辐照之和分别为 $S_-$ 和 $S_+$。用两窗总量的相对差异度量预报变化程度，定义
+\[
+ D=\frac{|S_+-S_-|}{\max(S_++S_-,\,10^{-12})}.
+\]
+在训练段选取与测试起始时刻对齐的 97 对相邻窗口，以 $D$ 的中位数 0.02616 为阈值。测试时 $D$ 超出阈值的归入高变化组，其余归入低变化组。该指标衡量总量的变化，无法辨别日内峰值是否错位。
+
+\begin{table}[H]
+\centering\small
+\caption{相同测试窗口内三种方法的误差。粗体标出各列最小值。}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+& 全部 32 窗 & \multicolumn{2}{c}{低变化（11 窗，1,056 点）} & \multicolumn{2}{c}{高变化（21 窗，2,016 点）} \\
+\cmidrule(lr){2-2}\cmidrule(lr){3-4}\cmidrule(l){5-6}
+方法 & MAE & MAE & RMSE & MAE & RMSE \\
+\midrule
+SeasonalNaive & 0.3727 & \textbf{0.1644} & 0.3652 & 0.4818 & 0.9205 \\
+AutoRidge & 0.3504 & 0.2058 & 0.4281 & 0.4261 & 0.8030 \\
+NWPDirectRidge & \textbf{0.2799} & 0.1782 & \textbf{0.3135} & \textbf{0.3332} & \textbf{0.6685} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+高变化组中，NWPDirectRidge 的 MAE 比 AutoRidge 低 $21.8\%$。低变化组中，复制前一天的曲线取得了最低的平均绝对误差（MAE），但 NWPDirectRidge 的均方根误差（RMSE）最低。RMSE 对大误差更敏感。如果更关注大幅偏离实测功率的风险，低变化组中也值得考虑利用预报。
+
+\subsection{固定模型，只改变是否加入预报辐照}
+三种方法的结构和输入同时存在差异。为单独考察预报的作用，我们让两组逐步岭回归都使用两个功率滞后项、起点实测总辐照和前日同刻功率 $P_{t+j-96}$。由于 $1\leq j\leq96$，这项功率在起点 $t$ 已知。两组均取 $\alpha=1$，测试前拟合并固定系数，仅一组额外使用目标时刻的两列预报辐照。
+
+\begin{table}[H]
+\centering\small
+\caption{相同窗口上的成对消融。下降量按各窗未舍入的 MAE 差值求均值。}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+场景 & 无预报 MAE & 有预报 MAE & 平均下降 & 加入预报后胜出 \\
+\midrule
+低变化 & 0.2187 & 0.1672 & 0.0516 & 6/11 \\
+高变化 & 0.4985 & 0.3216 & 0.1769 & 17/21 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+加入预报后，高变化组有 17 个窗口的 MAE 下降，平均降幅约为低变化组的 3.4 倍。低变化组只有 6 个窗口改善，单看均值容易忽略窗口之间的差异。两组对照都加入了前日同刻功率，因此这里的输入与三种方法横向比较时略有不同。
+
+样例缺少逐窗的预报发布时间与版本记录。实验沿用项目约定，假设起点已能获得归档预报。真实场站还需核对预报版本。
+
+\clearpage
+\subsection{高误差窗口中的峰值错位}
+按三种方法的平均 MAE 排序，误差最大的窗口起点为 2019 年 6 月 6 日 17:30，平均 MAE 为 0.7117。该窗 $D=0.6381$，属于高变化组。图~\ref{fig:pv-worst} 对齐展示了功率与辐照的变化。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.94\linewidth]{pv/q2-case.pdf}
+\caption{高误差窗口的功率与总辐照。目标日实测辐照仅供事后分析。}
+\label{fig:pv-worst}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{高误差窗口的预测表现。平均偏差按预测值减实测值计算。}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+模型 & MAE & 平均偏差 & 预测峰值 \\
+\midrule
+SeasonalNaive & 0.7166 & $-0.4163$ & 2.4434 \\
+AutoRidge & \textbf{0.6412} & $-0.4642$ & 1.8775 \\
+NWPDirectRidge & 0.7773 & $-0.1195$ & 3.5459 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+6 月 7 日 04:15，实测功率达到峰值 4.2082，实测总辐照为 881，预报只有 93.02。NWPDirectRidge 此时仅预测 0.4926，低估了 3.7156。实测总辐照在 04:45 达到峰值 926，预报峰值却出现在 06:15，晚了 90 分钟。此时预报总辐照为 740.92，实测仅为 294。模型给出整窗最高功率预测值 3.5459，实测功率已回落至 1.5434。
+
+\subsection{平均偏差小，逐点误差仍可能很大}
+NWPDirectRidge 先低估、后高估，正负误差相互抵消，平均偏差最接近零，逐点取绝对值后却得到最大的 MAE。两个历史功率模型都低估了峰值，但 AutoRidge 在这一窗口的 MAE 最低。
+
+天气稳定时，前日同刻功率可作为基准。辐照总量变化大时，预报虽有帮助，仍有峰值错位的风险。第三问据此研究如何结合历史观测与预报曲线，减小辐照误差对功率预测的影响。
+\clearpage
+\endgroup
+
+
+
+

@@ -1,0 +1,3 @@
+# Preserve the original evaluator and the exact numerical input files on checkout.
+q3/run.py -text
+*.csv -text

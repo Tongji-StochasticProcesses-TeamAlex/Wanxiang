@@ -1,0 +1,24 @@
+\section{结论与复现说明}
+\subsection{研究结论与适用范围}
+\lead{真实场站}在 PVOD 的 32 个测试窗口内，AutoRidge 的 MAE 低于前日同刻法。预报总辐照变化较大的 21 个窗口中，同结构岭回归有 17 个窗口受益于预报。预报峰值错位时，窗口平均偏差可能很小，逐点误差却很大。
+
+\lead{模拟场站}对第一个假设，昨日状态有助于减少误报，但能否稳定降低平均功率误差仍不确定。移除昨日信息的配对差值区间包含零，七日递推也没有带来实质变化。对第二个假设，保留短时波动指标的证据较强。移除它后冻结验证的 nMAE 上升 0.3894 个百分点，三种块长的重抽样区间都在零以上。
+
+预报曲线中确有提示天气突变的信号。预测前无法逐日消除转移的不确定性，分对类别也无法保证功率准确。模型对两列气象预报之间的共同结构和数据精度有依赖，真实场站的可迁移性以及后续模拟序列的正式成绩仍需另行检验。
+
+\subsection{复现实验}
+复核使用 Windows x64、CPU 和 Python 3.12.4。主要依赖为 NumPy 1.26.4、pandas 2.1.4、SciPy 1.15.3、scikit-learn 1.6.1、MLForecast 1.0.2、StatsForecast 2.0.2、Optuna 4.5.0 和 Matplotlib 3.10.6。完整版本见根目录 \texttt{requirements.txt}。解压后在项目根目录运行下列命令。
+\begin{quote}\small\ttfamily
+python -m pip install -r requirements.txt\\
+python q12/reproduce.py\\
+python analysis/reproduce.py --all\\
+python analysis/check.py\\
+cd q3\\
+python run.py
+\end{quote}
+\lead{前两题}数据位于 \path{q12/energy-expert/dataset/PVOD/station00.csv}。脚本调用上游路线 B 示例，分别输出两题的误差表和图件到 \path{q12/results/}。AutoRidge 调参种子为 0，绘图抽样种子为 42。小组独立定义预报变化阈值，完成分组比较与成对消融。
+
+\lead{第三题}数据位于 \path{q3/train.csv}，共 105,120 行。\texttt{run.py} 保留教师原版，原始岭回归保存在 \texttt{baseline.py}。小组设计辐照分解、状态更新与功率转换方法，实现在 \texttt{solution.py} 中。高斯混合模型初始化 3 次，训练和重抽样种子均为 42。时间划分、假设检验和事后诊断的输出位于 \path{analysis/results/}。
+
+评测时 \texttt{fit(train)} 只在传入训练表上拟合。\texttt{predict(models, history, forecast)} 只访问当前样本，按预报原行序输出 96 个有限值。首组 36 个样本倒序复跑时，预测一致，模型参数不变。评测程序无需联网。
+\input{references}

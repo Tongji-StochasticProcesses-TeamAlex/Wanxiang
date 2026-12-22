@@ -1,3 +1,15 @@
+# 随机过程期末作业 · 次日光伏功率预测
+
+袁程浩、洪伟濠、姜世骐
+
+**[实验报告（PDF）](PV_Project/report.pdf)　[课堂汇报（PPTX）](PV_Project/presentation.pptx)　[源代码与复现说明](PV_Project/)　[运行依赖](PV_Project/requirements.txt)**
+
+第一、二题在 [PVOD 数据上复现滚动预测并分析误差](PV_Project/q12/)。第三题根据历史观测与次日气象预报推断天气状态，一次预测全天 96 个功率值。
+
+第三题离线评测使用 [`PV_Project/q3/solution.py`](PV_Project/q3/solution.py) 和教师原版 [`run.py`](PV_Project/q3/run.py)。[评测说明](PV_Project/q3/README.md)列出了运行命令和公开验证结果。
+
+---
+
 [中文](README.md) | [English](README.en.md)
 
 <div align="center">

@@ -1,0 +1,79 @@
+\documentclass[UTF8,11pt,a4paper,fontset=fandol]{ctexart}
+\usepackage[left=22mm,right=22mm,top=23mm,bottom=22mm,headheight=15pt,headsep=7mm,footskip=11mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array,tabularx,graphicx,float,caption,xcolor,titlesec,fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[hidelinks,bookmarksnumbered]{hyperref}
+\hypersetup{pdftitle={次日光伏功率预测与天气状态推断},pdfauthor={Tongji-StochasticProcesses-TeamAlex}}
+\setmainfont{TeX Gyre Termes}
+\setsansfont{TeX Gyre Heros}
+\setmonofont{Latin Modern Mono}[Scale=0.9]
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small 随机过程\quad 期末实验报告}
+\fancyhead[R]{\small 次日光伏功率预测}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{.4pt}
+\titleformat{\section}{\bfseries\fontsize{16}{20}\selectfont}{\thesection}{.8em}{}
+\titleformat{\subsection}{\bfseries\fontsize{12}{15}\selectfont}{\thesubsection}{.7em}{}
+\titlespacing*{\section}{0pt}{12pt}{7pt}
+\titlespacing*{\subsection}{0pt}{10pt}{5pt}
+\setlength\parskip{3pt}
+\setlength\parindent{2em}
+\setlength\intextsep{8pt plus 1pt minus 1pt}
+\setlength\tabcolsep{5.3pt}
+\renewcommand{\arraystretch}{1.18}
+\linespread{1.17}
+\captionsetup{font=small,labelfont=bf,labelsep=quad,skip=4pt}
+\captionsetup[table]{position=top}
+\raggedbottom
+\setlength{\emergencystretch}{2em}
+\newcommand{\pic}[3][.96]{\begin{figure}[H]\centering\includegraphics[width=#1\linewidth]{figures/#2.pdf}\caption{#3}\end{figure}}
+\newcommand{\lead}[1]{\par\noindent{\bfseries #1}\quad}
+\newenvironment{results}[2]{\begin{table}[H]\centering\small\caption{#1}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}#2@{}}\toprule}{\bottomrule\end{tabular*}\end{table}}
+\newcommand{\parthead}[1]{\par\noindent{\fontsize{15}{19}\selectfont\bfseries #1}\par\vspace{2pt}}
+\begin{document}
+\thispagestyle{empty}
+\pdfbookmark[1]{摘要与实验问题}{front}
+\noindent{\large\bfseries 随机过程\quad 期末小组实验}\hfill {\small 明月·万象\quad 路线 B}\par
+\noindent\rule{\textwidth}{.8pt}
+\vspace{5mm}
+\par\noindent{\fontsize{29}{35}\selectfont\bfseries 次日光伏功率预测}\par
+\noindent{\fontsize{15}{20}\selectfont 从滚动评测到天气状态推断}\par
+\vspace{5mm}
+\lead{摘要}前一天的发电曲线能否代表明天？当历史观测与气象预报相互矛盾时，哪一种信息更可靠？我们先在真实场站样例上复现两种历史功率模型，再固定预测窗口，比较引入天气预报前后的误差。高变化窗口中，加入预报的同结构岭回归在 21 个窗口中胜出 17 个。预报峰值出现错位时，这种优势可能消失。
+
+在三个课程模拟场站上，我们将预报辐照和温度分解为日周期与天气扰动，用历史数据估计状态转移概率，再结合次日预报更新各状态的概率。将模型参数固定在 7 月底，8--11 月的三站平均归一化绝对误差由小组基础版的 2.5093\% 降至 1.8308\%。与只用七天历史相比，次日预报提高了识别发电量大幅变化的能力。少数历史与预报分歧较大的日期仍会出现严重误判。
+
+\vspace{4mm}
+\begin{center}
+\includegraphics[width=.98\linewidth]{figures/profiles.pdf}\par
+{\small 5--7 月三个模拟场站的出力。纵轴为功率占装机容量的比例，实线为中位数，阴影为第 10 至第 90 百分位。天气类别来自训练期实测辐照聚类。}
+\end{center}
+\vspace{4mm}
+\noindent\begin{tabularx}{\linewidth}{@{}lXr@{}}
+\toprule
+第一题 & 滚动预测、验证排名与测试误差 & 第 \pageref{qone} 页\\
+第二题 & 天气变化、成对消融与峰值错位 & 第 \pageref{qtwo} 页\\
+第三题 & 模型选择、状态推断与时间外验证 & 第 \pageref{qthree} 页\\
+       & 天气突变、误报与同类天气中的功率差异 & 第 \pageref{change} 页\\
+       & 七日 HMM 递推与盲测规模的模拟 & 第 \pageref{hmm} 页\\
+\bottomrule
+\end{tabularx}
+\vfill
+\noindent\rule{\textwidth}{.45pt}\par
+\begingroup\small
+\noindent\begin{tabularx}{\linewidth}{@{}lX@{}}
+小组账号 & \href{https://github.com/Tongji-StochasticProcesses-TeamAlex}{Tongji-StochasticProcesses-TeamAlex} \\
+项目仓库 & \url{https://github.com/Tongji-StochasticProcesses-TeamAlex/Wanxiang} \\
+上游版本 & \texttt{065315cc5542dcdc6963332a47c5f21e691dbae8} \\
+袁程浩 & \texttt{2451505}\qquad 实现第一、二题的工作流与对比实验，完成第三题基础版。\\
+洪伟濠 & \texttt{2453168}\qquad 制作汇报 PPT，整理汇报内容。\\
+姜世骐 & \texttt{2451269}\qquad 进一步优化第三题算法，完善 PPT 并整理汇报内容。\\
+\end{tabularx}
+\endgroup
+\clearpage
+\input{pv/part}
+\input{q3}
+\input{end}
+\end{document}
